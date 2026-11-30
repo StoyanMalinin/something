@@ -5,10 +5,13 @@ import { DaemonStatus, Match, describe, getStatus, isConnectionError, search, ti
 import { SetupHelp } from "./setup-help";
 import { WarningsSection, hasWarnings } from "./warnings";
 
+const searchIcon = "search-icon.png";
+const configureIcon = "config-search-icon.png";
+
 const configureAction = (
   <Action
     title="Configure Search…"
-    icon={Icon.Gear}
+    icon={configureIcon}
     shortcut={{ modifiers: ["cmd"], key: "," }}
     onAction={() => launchCommand({ name: "configure", type: LaunchType.UserInitiated })}
   />
@@ -136,7 +139,7 @@ function Empty({ status, title, description }: { status?: DaemonStatus; title: s
   if (!hasWarnings(status)) {
     return (
       <List.EmptyView
-        icon={Icon.MagnifyingGlass}
+        icon={searchIcon}
         title={title}
         description={description}
         actions={<ActionPanel>{configureAction}</ActionPanel>}
@@ -148,7 +151,7 @@ function Empty({ status, title, description }: { status?: DaemonStatus; title: s
       <WarningsSection status={status} />
       <List.Section>
         <List.Item
-          icon={Icon.MagnifyingGlass}
+          icon={searchIcon}
           title={title}
           subtitle={description}
           actions={<ActionPanel>{configureAction}</ActionPanel>}

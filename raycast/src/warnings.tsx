@@ -47,6 +47,7 @@ export function WarningsSection({ status }: { status: DaemonStatus | undefined }
             "Grant Full Disk Access to something-daemon" +
             (issues.samples.length > 0 ? `, e.g. ${tildify(issues.samples[0])}` : "")
           }
+          accessories={[{ tag: "↵ Open Settings" }]}
           actions={
             <ActionPanel>
               <Action.Open title="Open Full Disk Access Settings" target={FULL_DISK_ACCESS_URL} />

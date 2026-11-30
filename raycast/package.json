@@ -1,9 +1,10 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "something",
+  "version": "0.1.0",
   "title": "Something",
   "description": "Fuzzy file search backed by the local something-daemon",
-  "icon": "icon.png",
+  "icon": "search-icon.png",
   "author": "stoyanmalinin",
   "categories": [
     "Productivity"
@@ -13,6 +14,7 @@
     {
       "name": "search-files",
       "title": "Search Files (Fuzzy)",
+      "icon": "search-icon.png",
       "description": "Fuzzy search every file the daemon has indexed",
       "mode": "view",
       "keywords": [
@@ -24,6 +26,7 @@
     {
       "name": "configure",
       "title": "Configure Search",
+      "icon": "config-search-icon.png",
       "description": "Choose which folders the daemon indexes, what it leaves out, and how many results a query returns",
       "mode": "view",
       "keywords": [
