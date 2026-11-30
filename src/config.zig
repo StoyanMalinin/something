@@ -27,6 +27,53 @@ pub const file_version = 1;
 pub const default_include: []const []const u8 = &.{"/"};
 pub const default_exclude: []const []const u8 = &.{"/System/Volumes/Data"};
 
+/// Always left out, whatever the config says: system folders that only root can open. Without
+/// Full Disk Access or with it, a user process gets "permission denied" on every one of them, so
+/// they would show up as unreadable-folder warnings that nothing the user does can clear.
+pub const always_excluded: []const []const u8 = &.{
+    "/private/var/folders",
+    "/private/var/db",
+    "/private/var/spool",
+    "/private/var/at",
+    "/private/var/root",
+    "/private/var/audit",
+    "/private/var/ma",
+    "/private/var/jabberd",
+    "/private/var/install",
+    "/private/var/networkd",
+    "/private/var/lib",
+    "/private/var/protected",
+    "/private/var/dirs_cleaner",
+    "/private/var/backups",
+    "/private/var/agentx",
+    "/private/var/run",
+    "/private/var/OOPJit",
+    "/private/etc/cups",
+    "/System/Library/Templates",
+    "/System/Library/DoNotDisturb",
+    "/System/Library/Caches",
+    "/System/Library/Assistant",
+    "/System/Library/DirectoryServices",
+    "/Library/Application Support/Apple",
+    "/Library/Caches/com.apple.iconservices.store",
+    "/Library/Apple/System",
+    "/usr/sbin/authserver",
+    "/Library/Caches/com.apple.aneuserd",
+    "/Library/Caches/com.apple.aned",
+    "/System/Volumes/Update",
+    "/System/Volumes/iSCPreboot",
+    "/System/Volumes/Preboot",
+    "/System/Volumes/Recovery",
+    "/System/Volumes/VM",
+    "/System/Volumes/xarts",
+    "/System/Volumes/Hardware",
+    "/System/Volumes/BaseSystem",
+    "/System/Library/AssetsV2",
+    "/Library/Caches/com.apple.amsengagementd.classicdatavault",
+    "/private/var/containers",
+    "/opt/cisco/secureclient/temp",
+};
+
 pub const Config = struct {
     include: []const []const u8,
     exclude: []const []const u8,
@@ -232,6 +279,8 @@ pub const Filter = struct {
                 try names.put(a, try a.dupe(u8, entry), {});
             }
         }
+
+        for (always_excluded) |p| try paths.append(a, p);
 
         var inside_lists: std.StringHashMapUnmanaged(std.ArrayList([]const u8)) = .empty;
         for (paths.items) |p| {

@@ -2,3 +2,4 @@
 zig-out/**
 traces/
 **/.DS_Store
+dist/**

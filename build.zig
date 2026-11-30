@@ -38,6 +38,16 @@ pub fn build(b: *std.Build) void {
     });
     const c_mod = c_translate.createModule();
     c_mod.linkFramework("CoreServices", .{});
+    // Zig only finds the macOS SDK for a native build. To cross-compile (say, x86_64 on an
+    // arm64 Mac), pass `-Dsdk=$(xcrun --show-sdk-path)`: it is searched for frameworks here.
+    if (b.option([]const u8, "sdk", "macOS SDK path, needed to cross-compile")) |sysroot| {
+        const frameworks: std.Build.LazyPath = .{ .cwd_relative = b.pathJoin(&.{ sysroot, "System/Library/Frameworks" }) };
+        const headers: std.Build.LazyPath = .{ .cwd_relative = b.pathJoin(&.{ sysroot, "usr/include" }) };
+        c_translate.addSystemFrameworkPath(frameworks);
+        c_translate.addSystemIncludePath(headers);
+        c_mod.addSystemFrameworkPath(frameworks);
+        c_mod.addLibraryPath(.{ .cwd_relative = b.pathJoin(&.{ sysroot, "usr/lib" }) });
+    }
     exe_mod.addImport("c", c_mod);
 
     // Search counters (children visited and pruned, bytes fed, finals scored), printed
