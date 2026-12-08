@@ -144,8 +144,11 @@ pub const Trie = struct {
     /// The last search's work, when `collect_stats` is on.
     stats: SearchStats = .{},
 
+    /// `bytes` comes straight from the OS, not from `allocator`: malloc keeps a large freed
+    /// block mapped and its touched pages dirty until the kernel reclaims them, minutes later,
+    /// so every rebuild would leave the old trie's memory charged to the daemon until then.
     pub fn init(allocator: std.mem.Allocator, limits: Limits) !Trie {
-        const bytes = try allocator.alloc(u8, limits.max_bytes);
+        const bytes = try std.heap.page_allocator.alloc(u8, limits.max_bytes);
         // The root entry: internal, no label, no children
         bytes[0] = internal_bit;
         var t: Trie = .{ .allocator = allocator, .bytes = bytes, .used = 16 };
@@ -157,7 +160,7 @@ pub const Trie = struct {
     }
 
     pub fn deinit(self: *Trie) void {
-        self.allocator.free(self.bytes);
+        std.heap.page_allocator.free(self.bytes);
         self.scratch.deinit(self.allocator);
         self.* = undefined;
     }
