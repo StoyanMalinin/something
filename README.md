@@ -7,8 +7,8 @@
 The extension connects to the `something-daemon` that can be installed with homebrew as shown in [here](https://github.com/StoyanMalinin/homebrew-tap#something-daemon).
 
 <p align="center">
-  <img src="raycast/assets/correct-search.png" alt="Search with a correct query" width="49%">
-  <img src="raycast/assets/typo-search.png" alt="Search with a typo in the query" width="49%">
+  <img src="raycast/metadata/correct-search.png" alt="Search with a correct query" width="49%">
+  <img src="raycast/metadata/typo-search.png" alt="Search with a typo in the query" width="49%">
 </p>
 
 # Security
