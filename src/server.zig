@@ -240,6 +240,53 @@ fn isIndexing() bool {
     return reindexRunning;
 }
 
+/// Watches for denied folders becoming readable, as they do when the user grants Full Disk
+/// Access, and reindexes then: otherwise the grant only shows after a restart or a config change.
+/// Each round tries every folder on the denied list (see issues.zig), one open and one read each,
+/// and stops at the first that opens: the rebuild reads the whole tree again anyway.
+///
+/// A folder that opens for the probe but is denied again by the rebuild it caused is not tried
+/// again, so that it cannot cause a rebuild every round.
+const probe_interval: std.Io.Duration = .fromSeconds(10);
+
+fn probeLoop() void {
+    var skipped: std.StringHashMapUnmanaged(void) = .empty;
+    // The folder that caused the rebuild in progress, owned
+    var trigger: ?[]u8 = null;
+
+    while (true) {
+        std.Io.sleep(io, probe_interval, .awake) catch return;
+        if (isIndexing()) continue;
+
+        if (trigger) |path| {
+            trigger = null;
+            if (issues.isDeniedFolder(path)) {
+                std.debug.print("issues: {s} is still denied after the reindex, not probing it again\n", .{path});
+                skipped.put(gpa, path, {}) catch gpa.free(path);
+            } else gpa.free(path);
+        }
+
+        const folders = issues.deniedFolders(gpa) catch continue;
+        defer issues.freeDeniedFolders(gpa, folders);
+        for (folders) |path| {
+            if (skipped.contains(path) or !canRead(path)) continue;
+            std.debug.print("issues: {s} is readable now, reindexing\n", .{path});
+            trigger = gpa.dupe(u8, path) catch null;
+            requestReindex();
+            break;
+        }
+    }
+}
+
+/// Whether the walk would get into `path` now: it opens it the same way and lists an entry
+fn canRead(path: []const u8) bool {
+    var dir = std.Io.Dir.cwd().openDir(io, path, .{ .iterate = true, .follow_symlinks = false }) catch return false;
+    defer dir.close(io);
+    var it = dir.iterate();
+    _ = it.next(io) catch return false;
+    return true;
+}
+
 pub const Server = struct {
     /// Indexes what the config in `configStore` includes and starts watching it for changes.
     pub fn start(allocator: std.mem.Allocator, theIo: std.Io, configStore: *config.Store) !Server {
@@ -251,6 +298,10 @@ pub const Server = struct {
         var current = try store.snapshot();
         defer current.deinit();
         try indexer.start(gpa, io, current.value);
+
+        if (std.Thread.spawn(.{}, probeLoop, .{})) |thread| thread.detach() else |err| {
+            std.debug.print("issues: cannot start the permission probe: {any}\n", .{err});
+        }
         return .{};
     }
 

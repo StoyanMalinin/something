@@ -140,7 +140,7 @@ pub fn start(allocator: std.mem.Allocator, theIo: std.Io, cfg: config.Config) !v
     io = theIo;
     walk.gpa = gpa;
     walk.io = io;
-    issues.init(io);
+    issues.init(gpa, io);
     filter = try config.Filter.init(gpa, cfg);
     walk.filter = &filter;
 
