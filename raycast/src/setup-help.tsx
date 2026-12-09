@@ -7,7 +7,11 @@ export const UPGRADE_COMMAND = `brew upgrade ${BREW_FORMULA} && brew services re
 const SETUP_STEPS = [
   { title: "Start the daemon", command: `brew services start ${BREW_FORMULA}`, icon: Icon.Play },
   { title: "Install the daemon", command: `brew install ${BREW_FORMULA}`, icon: Icon.Download },
-  { title: "Install, building from source", command: `brew install --build-from-source ${BREW_FORMULA}`, icon: Icon.Hammer },
+  {
+    title: "Install, building from source",
+    command: `brew install --build-from-source ${BREW_FORMULA}`,
+    icon: Icon.Hammer,
+  },
 ];
 
 export function SetupHelp() {
@@ -22,7 +26,7 @@ export function SetupHelp() {
           actions={
             <ActionPanel>
               <Action.CopyToClipboard title="Copy Command" content={step.command} />
-              <Action.OpenInBrowser title="View Source on Github" url={REPO_URL} />
+              <Action.OpenInBrowser title="View Source on GitHub" url={REPO_URL} />
             </ActionPanel>
           }
         />
@@ -52,7 +56,7 @@ export function UpgradeHelp({ message }: { message: string }) {
       actions={
         <ActionPanel>
           <Action.CopyToClipboard title="Copy Upgrade Command" content={UPGRADE_COMMAND} />
-          <Action.OpenInBrowser title="View Source on Github" url={REPO_URL} />
+          <Action.OpenInBrowser title="View Source on GitHub" url={REPO_URL} />
         </ActionPanel>
       }
     />

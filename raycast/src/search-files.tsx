@@ -1,7 +1,16 @@
-import { Action, ActionPanel, Icon, LaunchType, List, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Icon, LaunchType, List, launchCommand, Keyboard } from "@raycast/api";
 import { basename, dirname } from "node:path";
 import { useEffect, useState } from "react";
-import { DaemonStatus, DaemonVersionError, Match, describe, getStatus, isConnectionError, search, tildify } from "./daemon";
+import {
+  DaemonStatus,
+  DaemonVersionError,
+  Match,
+  describe,
+  getStatus,
+  isConnectionError,
+  search,
+  tildify,
+} from "./daemon";
 import { SetupHelp, UpgradeHelp } from "./setup-help";
 import { WarningsSection, hasWarnings } from "./warnings";
 
@@ -12,7 +21,7 @@ const configureAction = (
   <Action
     title="Configure Search…"
     icon={configureIcon}
-    shortcut={{ modifiers: ["cmd"], key: "," }}
+    shortcut={{ modifiers: ["cmd", "shift"], key: "," }}
     onAction={() => launchCommand({ name: "configure", type: LaunchType.UserInitiated })}
   />
 );
@@ -125,8 +134,8 @@ function MatchItem({ match }: { match: Match }) {
           <Action.Open title="Open" target={path} />
           <Action.ShowInFinder path={path} />
           <Action.OpenWith path={path} />
-          <Action.ToggleQuickLook shortcut={{ modifiers: ["cmd"], key: "y" }} />
-          <Action.CopyToClipboard title="Copy Path" content={path} shortcut={{ modifiers: ["cmd", "shift"], key: "c" }} />
+          <Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} />
+          <Action.CopyToClipboard title="Copy Path" content={path} shortcut={Keyboard.Shortcut.Common.Copy} />
           <Action.CopyToClipboard
             title="Copy Name"
             content={basename(path)}

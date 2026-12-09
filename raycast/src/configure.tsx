@@ -1,14 +1,4 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Form,
-  Icon,
-  List,
-  Toast,
-  showToast,
-  useNavigation,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, Form, Icon, List, Toast, showToast, useNavigation, Keyboard } from "@raycast/api";
 import { basename, dirname } from "node:path";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -97,7 +87,11 @@ export default function Command() {
     } catch (e) {
       toast.style = Toast.Style.Failure;
       const tooOld = e instanceof DaemonVersionError;
-      toast.title = tooOld ? "something-daemon needs an update" : isConnectionError(e) ? "Can't reach something-daemon" : "Not saved";
+      toast.title = tooOld
+        ? "something-daemon needs an update"
+        : isConnectionError(e)
+          ? "Can't reach something-daemon"
+          : "Not saved";
       toast.message = tooOld
         ? `${describe(e)}. Run: ${UPGRADE_COMMAND}`
         : isConnectionError(e)
@@ -124,7 +118,7 @@ export default function Command() {
         key="include"
         title="Add Folder to Index…"
         icon={Icon.PlusCircle}
-        shortcut={{ modifiers: ["cmd"], key: "n" }}
+        shortcut={Keyboard.Shortcut.Common.New}
         target={<AddFolderForm onSubmit={addInclude} />}
       />
     );
@@ -141,7 +135,7 @@ export default function Command() {
       <>
         {first === "include" ? [include, exclude] : [exclude, include]}
         <Action.Push
-          title="Set Results per Query…"
+          title="Set Results Per Query…"
           icon={Icon.List}
           shortcut={{ modifiers: ["cmd"], key: "l" }}
           target={<LimitForm current={config?.limit ?? 50} onSubmit={setLimit} />}
@@ -163,7 +157,11 @@ export default function Command() {
   }
 
   return (
-    <List isLoading={isLoading || reindexing} navigationTitle="Configure Search" searchBarPlaceholder="Filter settings…">
+    <List
+      isLoading={isLoading || reindexing}
+      navigationTitle="Configure Search"
+      searchBarPlaceholder="Filter settings…"
+    >
       <List.Section title="Indexed Folders" subtitle={reindexing ? "Reindexing…" : undefined}>
         {config?.include.map((path) => (
           <List.Item
@@ -238,7 +236,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action.Push
-                title="Set Results per Query…"
+                title="Set Results Per Query…"
                 icon={Icon.Pencil}
                 target={<LimitForm current={config?.limit ?? 50} onSubmit={setLimit} />}
               />
@@ -317,7 +315,10 @@ function ExcludeForm({ onSubmit }: { onSubmit: (entries: string[]) => Promise<bo
   const [error, setError] = useState<string>();
   const handle = useSubmit(async (values: { picked: string[]; typed: string }) => {
     const typed = values.typed.trim();
-    const entries = [...values.picked, ...(typed ? [typed.includes("/") || typed.startsWith("~") ? expandHome(typed) : typed] : [])];
+    const entries = [
+      ...values.picked,
+      ...(typed ? [typed.includes("/") || typed.startsWith("~") ? expandHome(typed) : typed] : []),
+    ];
     if (entries.length === 0) {
       setError("Choose something, or type a path or name");
       return false;

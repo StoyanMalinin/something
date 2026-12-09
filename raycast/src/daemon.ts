@@ -15,7 +15,11 @@ export const NEWEST_DAEMON_VERSION = "0.1.0";
 
 /** Negative if `a` is older than `b`, positive if newer, 0 if equal. Pre-release tags are ignored. */
 export function compareVersions(a: string, b: string): number {
-  const parse = (v: string) => v.split(/[-+]/)[0].split(".").map((n) => parseInt(n, 10) || 0);
+  const parse = (v: string) =>
+    v
+      .split(/[-+]/)[0]
+      .split(".")
+      .map((n) => parseInt(n, 10) || 0);
   const [pa, pb] = [parse(a), parse(b)];
   for (let i = 0; i < 3; i++) {
     const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
@@ -138,10 +142,7 @@ function request(command: object, signal?: AbortSignal): Promise<Response> {
 }
 
 /** Matches for `text`, best first, and the daemon's status. How many is up to the daemon's config. */
-export async function search(
-  text: string,
-  signal: AbortSignal,
-): Promise<{ matches: Match[]; status: DaemonStatus }> {
+export async function search(text: string, signal: AbortSignal): Promise<{ matches: Match[]; status: DaemonStatus }> {
   const response = await request({ command: "search", query: text }, signal);
   return { matches: response.matches ?? [], status: statusOf(response) };
 }
