@@ -21,7 +21,7 @@ brew services start something-daemon # recommended if you want it to start on st
 
 Once you start the daemon, allow access in all dialogs (if you want these folders indexed) and optionally navigate to **System settings > Privacy & Security > Full Disk Access > something-daemon**.
 
-More info on the daemon [here](https://github.com/StoyanMalinin/homebrew-tap).
+The daemon does not write to disk (except for initially creating the configuration file) and does not send any external internet traffic. More info on the security of the daemon [here](https://github.com/StoyanMalinin/something#security).
 
 # Configuration
 You can also configure which paths are *included* and which are *excluded* in the index with the configuration command. You can also change the amount of files listed. Just type **Configure search**!
