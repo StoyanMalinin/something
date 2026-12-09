@@ -3,8 +3,8 @@
 Something is a fuzzy file finder extension, similar to [Everything](https://www.voidtools.com/support/everything/) for Windows. It achieves near typing speed performance (in most cases), while having a very low memory footprint. It searches for files based on their full path and sorts them according to how well they match the user query.**** 
 
 <p align="center">
-  <img src="metadata/correct-search.png" alt="Search with a correct query" width="49%">
-  <img src="metadata/typo-search.png" alt="Search with a typo in the query" width="49%">
+  <img src="media/correct-search.png" alt="Search with a correct query" width="49%">
+  <img src="media/typo-search.png" alt="Search with a typo in the query" width="49%">
 </p>
 
 ## Installing
@@ -27,7 +27,7 @@ The daemon does not write to disk (except for initially creating the configurati
 You can also configure which paths are *included* and which are *excluded* in the index with the configuration command. You can also change the amount of files listed. Just type **Configure search**!
 
 <p align="center">
-  <img src="metadata/configure-search.png" alt="Configure which files get indexed" width="49%">
+  <img src="media/configure-search.png" alt="Configure which files get indexed" width="49%">
 </p>
 
 **Note:** While the daemon is heavily optimized, it might still become too slow if you add too much stuff to index or you request too many search results.
@@ -52,7 +52,7 @@ The background daemon is designed to have minimal overhead. On my machine it con
 
 Search is usually under `200ms`, while even being sub `100ms` for small queries.
 <p align="center">
-  <img src="metadata/fast-search.png" alt="Configure which files get indexed" width="49%">
+  <img src="media/fast-search.png" alt="Configure which files get indexed" width="49%">
 </p>
 
 ## Uninstalling

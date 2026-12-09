@@ -48,7 +48,8 @@
       "description": "Unix socket the daemon listens on",
       "type": "textfield",
       "required": false,
-      "default": "~/Library/Caches/something/daemon.sock"
+      "default": "~/Library/Caches/something/daemon.sock",
+      "placeholder": "~/Library/Caches/something/daemon.sock"
     },
     {
       "name": "configPath",
@@ -56,14 +57,16 @@
       "description": "The file the daemon keeps its config in. The extension only reads it; changes go through the daemon.",
       "type": "textfield",
       "required": false,
-      "default": "~/Library/Application Support/something/config.json"
+      "default": "~/Library/Application Support/something/config.json",
+      "placeholder": "~/Library/Application Support/something/config.json"
     }
   ],
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "lint": "ray lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
     "@raycast/api": "^2.14.1"

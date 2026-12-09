@@ -146,7 +146,7 @@ export default function Command() {
 
   if (!isLoading && config === undefined) {
     return (
-      <List navigationTitle="Configure Search">
+      <List>
         {loadError ? (
           <List.EmptyView icon={Icon.ExclamationMark} title="Can't read the config" description={loadError} />
         ) : (
@@ -157,11 +157,7 @@ export default function Command() {
   }
 
   return (
-    <List
-      isLoading={isLoading || reindexing}
-      navigationTitle="Configure Search"
-      searchBarPlaceholder="Filter settings…"
-    >
+    <List isLoading={isLoading || reindexing} searchBarPlaceholder="Filter settings…">
       <List.Section title="Indexed Folders" subtitle={reindexing ? "Reindexing…" : undefined}>
         {config?.include.map((path) => (
           <List.Item
