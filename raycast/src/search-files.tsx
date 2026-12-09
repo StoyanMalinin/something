@@ -127,7 +127,6 @@ function MatchItem({ match }: { match: Match }) {
       title={basename(path) || path}
       subtitle={tildify(dirname(path))}
       icon={{ fileIcon: path }}
-      accessories={[{ text: String(match.score), tooltip: "Match score" }]}
       quickLook={{ path }}
       actions={
         <ActionPanel>
