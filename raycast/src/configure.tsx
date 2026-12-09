@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Color, Form, Icon, List, Toast, showToast, useNavigation, Keyboard } from "@raycast/api";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { basename, dirname } from "node:path";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -14,8 +15,6 @@ import {
   tildify,
 } from "./daemon";
 import { SetupHelp, UPGRADE_COMMAND } from "./setup-help";
-
-const MAX_LIMIT = 1000;
 
 /** A bare name has no slash: the daemon leaves out everything with that name. */
 function isName(entry: string): boolean {
@@ -57,10 +56,8 @@ export default function Command() {
         // Gone, or restarting: we can't tell whether the index finished, so don't claim it did
         if (cancelled) return;
         setReindexing(false);
-        showToast({
-          style: Toast.Style.Failure,
+        showFailureToast(isConnectionError(e) ? new Error("Restart it to finish reindexing") : e, {
           title: "Lost contact with something-daemon",
-          message: isConnectionError(e) ? "Restart it to finish reindexing" : describe(e),
         });
         return;
       }
@@ -117,7 +114,6 @@ export default function Command() {
     apply({ include: (config?.include ?? []).filter((p) => p !== path) }, "Folder removed");
   const removeExclude = (entry: string) =>
     apply({ exclude: (config?.exclude ?? []).filter((p) => p !== entry) }, "Exclusion removed");
-  const setLimit = (limit: number) => apply({ limit }, "Results per query saved");
 
   // The first action is what Enter does, so each section leads with its own add action
   const sharedActions = (first: "include" | "exclude") => {
@@ -139,17 +135,7 @@ export default function Command() {
         target={<ExcludeForm onSubmit={addExclude} />}
       />
     );
-    return (
-      <>
-        {first === "include" ? [include, exclude] : [exclude, include]}
-        <Action.Push
-          title="Set Results Per Query…"
-          icon={Icon.List}
-          shortcut={{ modifiers: ["cmd"], key: "l" }}
-          target={<LimitForm current={config?.limit ?? 50} onSubmit={setLimit} />}
-        />
-      </>
-    );
+    return <>{first === "include" ? [include, exclude] : [exclude, include]}</>;
   };
 
   if (!isLoading && config === undefined) {
@@ -232,24 +218,6 @@ export default function Command() {
         />
       </List.Section>
 
-      <List.Section title="Results">
-        <List.Item
-          icon={Icon.List}
-          title="Results per query"
-          accessories={[{ text: String(config?.limit ?? "…") }]}
-          actions={
-            <ActionPanel>
-              <Action.Push
-                title="Set Results Per Query…"
-                icon={Icon.Pencil}
-                target={<LimitForm current={config?.limit ?? 50} onSubmit={setLimit} />}
-              />
-              <ActionPanel.Section>{sharedActions("include")}</ActionPanel.Section>
-            </ActionPanel>
-          }
-        />
-      </List.Section>
-
       <List.Section title="Config File">
         <List.Item
           icon={Icon.Document}
@@ -267,23 +235,19 @@ export default function Command() {
   );
 }
 
-/** Runs `submit`; the form closes when the daemon accepts, and stays open to be fixed when not. */
-function useSubmit<T>(submit: (values: T) => Promise<boolean>) {
-  const { pop } = useNavigation();
-  return async (values: T) => {
-    if (await submit(values)) pop();
-  };
-}
-
 function AddFolderForm({ onSubmit }: { onSubmit: (paths: string[]) => Promise<boolean> }) {
-  const [pathError, setPathError] = useState<string>();
-  const handle = useSubmit(async (values: { folders: string[]; typed: string }) => {
-    const paths = [...values.folders, ...(values.typed.trim() ? [expandHome(values.typed.trim())] : [])];
-    if (paths.length === 0) {
-      setPathError("Choose a folder or type a path");
-      return false;
-    }
-    return onSubmit(paths);
+  const { pop } = useNavigation();
+  const { handleSubmit, itemProps, setValidationError } = useForm<{ folders: string[]; typed: string }>({
+    // The form closes when the daemon accepts, and stays open to be fixed when not
+    async onSubmit(values) {
+      const typed = values.typed.trim();
+      const paths = [...values.folders, ...(typed ? [expandHome(typed)] : [])];
+      if (paths.length === 0) {
+        setValidationError("folders", "Choose a folder or type a path");
+        return false;
+      }
+      if (await onSubmit(paths)) pop();
+    },
   });
 
   return (
@@ -291,43 +255,42 @@ function AddFolderForm({ onSubmit }: { onSubmit: (paths: string[]) => Promise<bo
       navigationTitle="Add Folder to Index"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Index Folder" onSubmit={handle} />
+          <Action.SubmitForm title="Index Folder" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.FilePicker
-        id="folders"
         title="Folders"
         canChooseDirectories
         canChooseFiles={false}
         allowMultipleSelection
-        error={pathError}
-        onChange={() => setPathError(undefined)}
+        {...itemProps.folders}
       />
       <Form.TextField
-        id="typed"
         title="Or a Path"
         placeholder="~/code"
         info="Folders under it are indexed and watched for changes. Anything already indexed is kept."
-        onChange={() => setPathError(undefined)}
+        {...itemProps.typed}
       />
     </Form>
   );
 }
 
 function ExcludeForm({ onSubmit }: { onSubmit: (entries: string[]) => Promise<boolean> }) {
-  const [error, setError] = useState<string>();
-  const handle = useSubmit(async (values: { picked: string[]; typed: string }) => {
-    const typed = values.typed.trim();
-    const entries = [
-      ...values.picked,
-      ...(typed ? [typed.includes("/") || typed.startsWith("~") ? expandHome(typed) : typed] : []),
-    ];
-    if (entries.length === 0) {
-      setError("Choose something, or type a path or name");
-      return false;
-    }
-    return onSubmit(entries);
+  const { pop } = useNavigation();
+  const { handleSubmit, itemProps, setValidationError } = useForm<{ picked: string[]; typed: string }>({
+    async onSubmit(values) {
+      const typed = values.typed.trim();
+      const entries = [
+        ...values.picked,
+        ...(typed ? [typed.includes("/") || typed.startsWith("~") ? expandHome(typed) : typed] : []),
+      ];
+      if (entries.length === 0) {
+        setValidationError("picked", "Choose something, or type a path or name");
+        return false;
+      }
+      if (await onSubmit(entries)) pop();
+    },
   });
 
   return (
@@ -335,70 +298,22 @@ function ExcludeForm({ onSubmit }: { onSubmit: (entries: string[]) => Promise<bo
       navigationTitle="Exclude from the Index"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Exclude" onSubmit={handle} />
+          <Action.SubmitForm title="Exclude" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.FilePicker
-        id="picked"
         title="Files or Folders"
         allowMultipleSelection
         canChooseDirectories
         showHiddenFiles
-        error={error}
-        onChange={() => setError(undefined)}
+        {...itemProps.picked}
       />
       <Form.TextField
-        id="typed"
         title="Or a Name or Path"
         placeholder="node_modules"
         info="A name with no slash, like node_modules or .git, leaves out every file and folder called that. A path leaves out just that one, with everything under it."
-        onChange={() => setError(undefined)}
-      />
-    </Form>
-  );
-}
-
-function LimitForm({ current, onSubmit }: { current: number; onSubmit: (limit: number) => Promise<boolean> }) {
-  const [error, setError] = useState<string>();
-  const [value, setValue] = useState(String(current));
-
-  const check = (text: string): number | undefined => {
-    const n = Number(text.trim());
-    if (!Number.isInteger(n) || n < 1 || n > MAX_LIMIT) {
-      setError(`A whole number from 1 to ${MAX_LIMIT}`);
-      return undefined;
-    }
-    setError(undefined);
-    return n;
-  };
-
-  const handle = useSubmit(async () => {
-    const n = check(value);
-    return n === undefined ? false : onSubmit(n);
-  });
-
-  return (
-    <Form
-      navigationTitle="Results per Query"
-      actions={
-        <ActionPanel>
-          <Action.SubmitForm title="Save" onSubmit={handle} />
-        </ActionPanel>
-      }
-    >
-      <Form.TextField
-        id="limit"
-        title="Results"
-        placeholder="50"
-        value={value}
-        error={error}
-        info={`How many matches the daemon returns for a query, up to ${MAX_LIMIT}.`}
-        onChange={(text) => {
-          setValue(text);
-          if (error) check(text);
-        }}
-        onBlur={(event) => check(event.target.value ?? "")}
+        {...itemProps.typed}
       />
     </Form>
   );

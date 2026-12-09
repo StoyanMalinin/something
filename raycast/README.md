@@ -24,7 +24,7 @@ Once you start the daemon, allow access in all dialogs (if you want these folder
 The daemon does not write to disk (except for initially creating the configuration file) and does not send any external internet traffic. More info on the security of the daemon [here](https://github.com/StoyanMalinin/something#security).
 
 ## Configuration
-You can also configure which paths are *included* and which are *excluded* in the index with the configuration command. You can also change the amount of files listed. Just type **Configure search**!
+You can also configure which paths are *included* and which are *excluded* in the index with the configuration command. Just use the **Configure search** command! How many results a search returns is an extension preference (**Results per Search**), found in Raycast Settings > Extensions > Something.
 
 <p align="center">
   <img src="media/configure-search.png" alt="Configure which files get indexed" width="49%">

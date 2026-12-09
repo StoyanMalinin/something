@@ -60,6 +60,15 @@
       "required": false,
       "default": "~/Library/Application Support/something/config.json",
       "placeholder": "~/Library/Application Support/something/config.json"
+    },
+    {
+      "name": "limit",
+      "title": "Results per Search",
+      "description": "How many matches a search returns: a whole number, 1 or more (the daemon caps it at 1000). More results can make searching slower.",
+      "type": "textfield",
+      "required": false,
+      "default": "50",
+      "placeholder": "50"
     }
   ],
   "scripts": {
