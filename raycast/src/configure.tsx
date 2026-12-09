@@ -53,8 +53,16 @@ export default function Command() {
     const timer = setInterval(async () => {
       try {
         if (await isIndexing()) return;
-      } catch {
-        // Gone, or restarting: nothing left to wait for
+      } catch (e) {
+        // Gone, or restarting: we can't tell whether the index finished, so don't claim it did
+        if (cancelled) return;
+        setReindexing(false);
+        showToast({
+          style: Toast.Style.Failure,
+          title: "Lost contact with something-daemon",
+          message: isConnectionError(e) ? "Restart it to finish reindexing" : describe(e),
+        });
+        return;
       }
       if (cancelled) return;
       setReindexing(false);
@@ -382,6 +390,7 @@ function LimitForm({ current, onSubmit }: { current: number; onSubmit: (limit: n
       <Form.TextField
         id="limit"
         title="Results"
+        placeholder="50"
         value={value}
         error={error}
         info={`How many matches the daemon returns for a query, up to ${MAX_LIMIT}.`}

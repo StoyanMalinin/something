@@ -42,11 +42,6 @@ export function tildify(p: string): string {
   return p === home || p.startsWith(home + "/") ? "~" + p.slice(home.length) : p;
 }
 
-interface Preferences {
-  socketPath?: string;
-  configPath?: string;
-}
-
 export function socketPath(): string {
   return expandHome(getPreferenceValues<Preferences>().socketPath || "~/Library/Caches/something/daemon.sock");
 }
@@ -104,18 +99,29 @@ export class DaemonError extends Error {}
 /** The daemon answered, but speaks a protocol older than this extension can use (or none we recognise). */
 export class DaemonVersionError extends DaemonError {}
 
+/** How long a daemon may stay silent before a request gives up */
+const REQUEST_TIMEOUT_MS = 5000;
+
 // One request per connection: send a JSON line with a "command", read one JSON line back.
 function request(command: object, signal?: AbortSignal): Promise<Response> {
   return new Promise((resolve, reject) => {
     const socket = createConnection({ path: socketPath() });
     let data = "";
+    let timedOut = false;
+    // A daemon that accepts the connection but never answers must not leave us waiting forever
+    const timer = setTimeout(() => {
+      timedOut = true;
+      reject(new DaemonError("The daemon did not answer in time"));
+      socket.destroy();
+    }, REQUEST_TIMEOUT_MS);
     signal?.addEventListener("abort", () => socket.destroy());
     socket.setEncoding("utf8");
     socket.on("connect", () => socket.end(JSON.stringify(command) + "\n"));
     socket.on("data", (chunk: string) => (data += chunk));
     socket.on("error", reject);
     socket.on("close", () => {
-      if (signal?.aborted) return;
+      clearTimeout(timer);
+      if (signal?.aborted || timedOut) return;
       try {
         let response: Response;
         try {

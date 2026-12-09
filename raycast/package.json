@@ -1,7 +1,6 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "something",
-  "version": "0.1.0",
   "title": "Something",
   "description": "Search every indexed file on your Mac with typo-tolerant fuzzy matching, powered by a local daemon.",
   "icon": "search-icon.png",
@@ -17,6 +16,7 @@
     {
       "name": "search-files",
       "title": "Search Files (Fuzzy)",
+      "subtitle": "Something",
       "icon": "search-icon.png",
       "description": "Fuzzy search every file the daemon has indexed",
       "mode": "view",
@@ -29,6 +29,7 @@
     {
       "name": "configure",
       "title": "Configure Search",
+      "subtitle": "Something",
       "icon": "config-search-icon.png",
       "description": "Choose which folders the daemon indexes, what it leaves out, and how many results a query returns",
       "mode": "view",
@@ -69,7 +70,8 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
-    "@raycast/api": "^2.14.1"
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

@@ -1,6 +1,7 @@
-import { Action, ActionPanel, Icon, LaunchType, List, launchCommand, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, LaunchType, List, Toast, launchCommand, showToast } from "@raycast/api";
 import { basename, dirname } from "node:path";
-import { useEffect, useState } from "react";
+import { useCachedPromise, usePromise } from "@raycast/utils";
+import { useRef, useState } from "react";
 import {
   DaemonStatus,
   DaemonVersionError,
@@ -22,7 +23,17 @@ const configureAction = (
     title="Configure Search…"
     icon={configureIcon}
     shortcut={{ modifiers: ["cmd", "shift"], key: "," }}
-    onAction={() => launchCommand({ name: "configure", type: LaunchType.UserInitiated })}
+    onAction={async () => {
+      try {
+        await launchCommand({ name: "configure", type: LaunchType.UserInitiated });
+      } catch (e) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Couldn't open Configure Search",
+          message: describe(e),
+        });
+      }
+    }}
   />
 );
 
@@ -32,58 +43,42 @@ function formatLatency(ms: number): string {
 
 export default function Command() {
   const [text, setText] = useState("");
-  const [matches, setMatches] = useState<Match[]>([]);
-  const [error, setError] = useState<string>();
-  const [unreachable, setUnreachable] = useState(false);
-  // Set when the daemon runs but is too old to talk to; cleared by a search that works
-  const [oldMessage, setOldMessage] = useState<string>();
-  const [isLoading, setIsLoading] = useState(false);
-  // What the daemon said about itself last: its version and what it could not index
-  const [status, setStatus] = useState<DaemonStatus>();
-  // Round trip of the query on screen: connect, search, and every result read back
-  const [latencyMs, setLatencyMs] = useState<number>();
+  const query = text.trim();
+  const abortable = useRef<AbortController>(null);
 
   // Warnings show before the first query too
-  useEffect(() => {
-    getStatus()
-      .then(setStatus)
-      .catch((e) => {
-        if (e instanceof DaemonVersionError) setOldMessage(describe(e));
-      });
-  }, []);
+  const initial = usePromise(getStatus, [], { onError: () => {} });
 
-  useEffect(() => {
-    if (text.trim() === "") {
-      setMatches([]);
-      setError(undefined);
-      setUnreachable(false);
-      setLatencyMs(undefined);
-      return;
-    }
-    // A newer keystroke cancels the query still in flight
-    const controller = new AbortController();
-    setIsLoading(true);
-    const start = performance.now();
-    search(text, controller.signal)
-      .then(({ matches: m, status: daemonStatus }) => {
-        setLatencyMs(performance.now() - start);
-        setStatus(daemonStatus);
-        setMatches(m);
-        setError(undefined);
-        setUnreachable(false);
-        setOldMessage(undefined);
-      })
-      .catch((e) => {
-        if (controller.signal.aborted) return;
-        setOldMessage(e instanceof DaemonVersionError ? describe(e) : undefined);
-        setUnreachable(isConnectionError(e));
-        setError(describe(e));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoading(false);
-      });
-    return () => controller.abort();
-  }, [text]);
+  // A newer keystroke aborts the query still in flight. The old results stay up until the new
+  // ones arrive. Errors show in the list, not as toasts.
+  const {
+    data: result,
+    error,
+    isLoading,
+  } = useCachedPromise(
+    async (q: string) => {
+      const start = performance.now();
+      const { matches, status } = await search(q, abortable.current?.signal ?? new AbortController().signal);
+      // Round trip of the query: connect, search, and every result read back
+      return { matches, status, latencyMs: performance.now() - start };
+    },
+    [query],
+    { execute: query !== "", abortable, keepPreviousData: true, onError: () => {} },
+  );
+
+  const searching = query !== "";
+  const matches = searching ? (result?.matches ?? []) : [];
+  const latencyMs = searching ? result?.latencyMs : undefined;
+  // What the daemon said about itself last: its version and what it could not index
+  const status = result?.status ?? initial.data;
+  // Set when the daemon runs but is too old to talk to; cleared by a search that works
+  const oldMessage =
+    error instanceof DaemonVersionError
+      ? describe(error)
+      : initial.error instanceof DaemonVersionError && !result
+        ? describe(initial.error)
+        : undefined;
+  const unreachable = searching && error !== undefined && isConnectionError(error);
 
   return (
     <List
@@ -96,9 +91,13 @@ export default function Command() {
         <UpgradeHelp message={oldMessage} />
       ) : unreachable ? (
         <SetupHelp />
-      ) : error ? (
-        <List.EmptyView icon={Icon.ExclamationMark} title="Can't reach something-daemon" description={error} />
-      ) : text.trim() === "" ? (
+      ) : searching && error ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Can't reach something-daemon"
+          description={describe(error)}
+        />
+      ) : !searching ? (
         <Empty status={status} title="Type to search every indexed file" />
       ) : matches.length === 0 && latencyMs !== undefined ? (
         <Empty status={status} title="No matches" description={formatLatency(latencyMs)} />
