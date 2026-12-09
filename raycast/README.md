@@ -50,7 +50,6 @@ Note that you **must** re-add the disk permissions.
 ## Performance
 The background daemon is designed to have minimal overhead. On my machine it consumes basically no CPU when idle and around **57MB** of memory for nearly **1.7 million** files indexed. The memory spikes around **3x** during indexing, which happens very rarely or when you force it (e.g. by changing the configuration).
 
-Search is usually under `200ms`, while even being sub `100ms` for small queries.
 <p align="center">
   <img src="media/fast-search.png" alt="Configure which files get indexed" width="49%">
 </p>
