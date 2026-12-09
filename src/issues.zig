@@ -2,9 +2,13 @@
 //! not allowed to read (on macOS usually a missing Full Disk Access grant) is silently absent
 //! from every search, which looks like a broken search to the user.
 //!
+//! Only permission problems are kept. Anything else (a folder that vanished mid-walk, a failed
+//! update) is something the user can do nothing about: it is logged, and the watcher or the next
+//! rebuild puts it right.
+//!
 //! A rebuild collects into its own tally and replaces the published one only when it succeeds,
 //! so a warning does not flicker away while the index is being rebuilt. Everything else
-//! (the first walk, rescans, failed watcher updates) records straight into the published one.
+//! (the first walk, rescans, watcher updates) records straight into the published one.
 const std = @import("std");
 
 /// Unreadable folders kept as examples. The shallowest ones are kept: they say the most.
@@ -14,28 +18,20 @@ const max_sample_len = 512;
 pub const Tally = struct {
     /// Folders the daemon was not allowed to open
     unreadable: u32 = 0,
-    /// Anything else that left part of the index out of date or incomplete
-    failed: u32 = 0,
     sampleLens: [max_samples]u16 = @splat(0),
     sampleBytes: [max_samples][max_sample_len]u8 = undefined,
     sampleCount: u8 = 0,
 
     pub fn isEmpty(self: *const Tally) bool {
-        return self.unreadable == 0 and self.failed == 0;
+        return self.unreadable == 0;
     }
 
     pub fn sample(self: *const Tally, i: usize) []const u8 {
         return self.sampleBytes[i][0..self.sampleLens[i]];
     }
 
-    fn record(self: *Tally, kind: Kind, path: []const u8) void {
-        switch (kind) {
-            .unreadable => self.unreadable +|= 1,
-            .failed => {
-                self.failed +|= 1;
-                return;
-            },
-        }
+    fn record(self: *Tally, path: []const u8) void {
+        self.unreadable +|= 1;
 
         const shown = path[0..@min(path.len, max_sample_len)];
         var slot: usize = self.sampleCount;
@@ -55,8 +51,6 @@ pub const Tally = struct {
         self.sampleLens[slot] = @intCast(shown.len);
     }
 };
-
-pub const Kind = enum { unreadable, failed };
 
 /// Every folder the daemon was not allowed to open, kept apart from the samples (which are only
 /// a few, for showing) so the server can tell when one becomes readable, see server.zig.
@@ -111,16 +105,18 @@ pub fn end(succeeded: bool) void {
     collecting = false;
 }
 
-pub fn record(kind: Kind, path: []const u8) void {
+/// The folder `path` is not ours to read
+pub fn record(path: []const u8) void {
     mutex.lockUncancelable(io);
     defer mutex.unlock(io);
-    (if (collecting) &pending else &published).record(kind, path);
-    if (kind == .unreadable) addDenied(if (collecting) &deniedPending else &deniedPublished, path);
+    (if (collecting) &pending else &published).record(path);
+    addDenied(if (collecting) &deniedPending else &deniedPublished, path);
 }
 
-/// The folder `path` could not be opened or read because of `err`
+/// The folder `path` could not be opened or read because of `err`: kept only if it is a
+/// permission problem, see the top of this file
 pub fn recordError(path: []const u8, err: anyerror) void {
-    record(if (isDenied(err)) .unreadable else .failed, path);
+    if (isDenied(err)) record(path);
 }
 
 /// EPERM (what macOS privacy protection answers with) and EACCES
@@ -163,7 +159,7 @@ pub fn isDeniedFolder(path: []const u8) bool {
 /// `,"issues":{...}` for a response, or nothing when all is well
 pub fn writeJson(out: *std.Io.Writer, tally: *const Tally) std.Io.Writer.Error!void {
     if (tally.isEmpty()) return;
-    try out.print(",\"issues\":{{\"unreadable\":{d},\"failed\":{d},\"samples\":[", .{ tally.unreadable, tally.failed });
+    try out.print(",\"issues\":{{\"unreadable\":{d},\"samples\":[", .{tally.unreadable});
     for (0..tally.sampleCount) |i| {
         if (i > 0) try out.writeAll(",");
         try std.json.Stringify.encodeJsonString(tally.sample(i), .{}, out);
@@ -186,14 +182,13 @@ test "keeps the shallowest unreadable folders and counts them all" {
     defer resetForTest();
 
     const deep = [_][]const u8{ "/a/b/c/d", "/a/b/c/e", "/a/b/c/f", "/a/b/c/g", "/a/b/c/h" };
-    for (deep) |p| record(.unreadable, p);
-    record(.unreadable, "/a/b");
-    record(.unreadable, "/a/b"); // the same folder again: counted, not listed twice
-    record(.failed, "/x");
+    for (deep) |p| record(p);
+    record("/a/b");
+    record("/a/b"); // the same folder again: counted, not listed twice
+    recordError("/x", error.FileNotFound); // not a permission problem: not kept
 
     const t = snapshot();
     try std.testing.expectEqual(@as(u32, 7), t.unreadable);
-    try std.testing.expectEqual(@as(u32, 1), t.failed);
     try std.testing.expectEqual(@as(u8, max_samples), t.sampleCount);
     var found = false;
     for (0..t.sampleCount) |i| found = found or std.mem.eql(u8, t.sample(i), "/a/b");
@@ -203,20 +198,18 @@ test "keeps the shallowest unreadable folders and counts them all" {
 test "a rebuild's tally replaces the published one only when it succeeds" {
     resetForTest();
     defer resetForTest();
-    record(.unreadable, "/old");
+    record("/old");
 
     begin();
-    record(.unreadable, "/new1");
-    record(.unreadable, "/new2");
+    record("/new1");
+    record("/new2");
     end(false);
     try std.testing.expectEqual(@as(u32, 1), snapshot().unreadable);
 
     begin();
-    record(.failed, "/new");
+    recordError("/new", error.FileNotFound);
     end(true);
-    const t = snapshot();
-    try std.testing.expectEqual(@as(u32, 0), t.unreadable);
-    try std.testing.expectEqual(@as(u32, 1), t.failed);
+    try std.testing.expectEqual(@as(u32, 0), snapshot().unreadable);
 }
 
 test "writes nothing when there are no issues, and escaped JSON when there are" {
@@ -228,10 +221,10 @@ test "writes nothing when there are no issues, and escaped JSON when there are" 
     try writeJson(&w, &snapshot());
     try std.testing.expectEqualStrings("", w.buffered());
 
-    record(.unreadable, "/Users/me/\"Library\"");
+    record("/Users/me/\"Library\"");
     try writeJson(&w, &snapshot());
     try std.testing.expectEqualStrings(
-        ",\"issues\":{\"unreadable\":1,\"failed\":0,\"samples\":[\"/Users/me/\\\"Library\\\"\"]}",
+        ",\"issues\":{\"unreadable\":1,\"samples\":[\"/Users/me/\\\"Library\\\"\"]}",
         w.buffered(),
     );
 }
@@ -240,8 +233,8 @@ test "lists every denied folder once, apart from the samples, and swaps the list
     resetForTest();
     defer resetForTest();
 
-    for ([_][]const u8{ "/a/1", "/a/2", "/a/3", "/a/4", "/a/5", "/a/6", "/a/1" }) |p| record(.unreadable, p);
-    record(.failed, "/x");
+    for ([_][]const u8{ "/a/1", "/a/2", "/a/3", "/a/4", "/a/5", "/a/6", "/a/1" }) |p| record(p);
+    recordError("/x", error.FileNotFound); // not a permission problem: not kept
     {
         const paths = try deniedFolders(std.testing.allocator);
         defer freeDeniedFolders(std.testing.allocator, paths);
@@ -251,13 +244,13 @@ test "lists every denied folder once, apart from the samples, and swaps the list
     try std.testing.expect(!isDeniedFolder("/x"));
 
     begin();
-    record(.unreadable, "/b");
+    record("/b");
     end(false);
     try std.testing.expect(isDeniedFolder("/a/1"));
     try std.testing.expect(!isDeniedFolder("/b"));
 
     begin();
-    record(.unreadable, "/b");
+    record("/b");
     end(true);
     try std.testing.expect(!isDeniedFolder("/a/1"));
     try std.testing.expect(isDeniedFolder("/b"));

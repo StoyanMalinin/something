@@ -22,11 +22,10 @@
 //!             {"version":"0.1.0","error":"unknown command: foo"}
 //!             Matches are best first. Folder paths end with "/".
 //!   Search and status responses also have an "issues" field, only when something is wrong:
-//!             "issues":{"unreadable":12,"failed":0,"samples":["/Users/me/Library/Mail"]}
+//!             "issues":{"unreadable":12,"samples":["/Users/me/Library/Mail"]}
 //!             "unreadable" counts folders the daemon may not open (on macOS: no Full Disk
-//!             Access), whose files are missing from the results. "failed" counts other errors
-//!             that left the index incomplete or stale. "samples" lists a few unreadable folders,
-//!             shallowest first.
+//!             Access), whose files are missing from the results. Only permission problems are
+//!             reported. "samples" lists a few unreadable folders, shallowest first.
 //!   The config lives in a file the daemon alone writes, see config.zig.
 //!   When a change would break an older client, bump the version in build.zig.zon and the
 //!   versions the clients require. Unknown fields in a request are ignored, unknown commands get an error response.

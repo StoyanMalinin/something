@@ -31,9 +31,12 @@ pub fn walkSingleThreaded(dir: *std.Io.Dir, position: fileIndex.Position, path: 
                     error.PermissionDenied, error.AccessDenied => blk: {
                         const subPath = try childPath(path, entry.name);
                         defer gpa.free(subPath);
-                        issues.record(.unreadable, subPath);
+                        issues.record(subPath);
                         break :blk null;
                     },
+                    // Gone or replaced since it was listed: nothing to index. One such folder
+                    // must not end the walk of everything left below `path`.
+                    error.FileNotFound, error.NotDir, error.SymLinkLoop => null,
                     else => |leftoverErr| return leftoverErr,
                 };
 
@@ -172,9 +175,11 @@ pub fn walk(roots: []const []const u8) !i32 {
                         error.PermissionDenied, error.AccessDenied => blk: {
                             const subPath = try childPath(item.path, entry.name);
                             defer gpa.free(subPath);
-                            issues.record(.unreadable, subPath);
+                            issues.record(subPath);
                             break :blk null;
                         },
+                        // Gone or replaced since it was listed, as above
+                        error.FileNotFound, error.NotDir, error.SymLinkLoop => null,
                         else => |leftoverErr| return leftoverErr,
                     };
 

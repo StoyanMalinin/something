@@ -72,8 +72,6 @@ export interface Match {
 export interface Issues {
   /** Folders it may not open, so their files are missing from results (on macOS: no Full Disk Access) */
   unreadable: number;
-  /** Other errors that left the index incomplete or stale */
-  failed: number;
   /** A few unreadable folders, shallowest first */
   samples: string[];
 }

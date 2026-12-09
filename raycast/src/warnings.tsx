@@ -57,13 +57,6 @@ export function WarningsSection({ status }: { status: DaemonStatus | undefined }
           }
         />
       )}
-      {issues && issues.failed > 0 && (
-        <List.Item
-          icon={warningIcon}
-          title={`${plural(issues.failed, "error", "errors")} while indexing`}
-          subtitle="Some results may be missing or out of date; see the daemon's log"
-        />
-      )}
     </List.Section>
   );
 }
