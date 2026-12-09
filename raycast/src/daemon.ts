@@ -3,18 +3,29 @@ import { readFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { homedir } from "node:os";
 
-// The oldest daemon protocol this extension works with: below it we refuse to talk. Every
-// daemon response, errors included, carries a "version"; raise this when the extension
-// cannot do without something newer.
-// 2: the config, setConfig and status commands
-const MIN_PROTOCOL_VERSION = 2;
-// The newest protocol this extension knows. A daemon between the two works, but misses
+// Versions are semver ("MAJOR.MINOR.PATCH"): the daemon sends its release version, from
+// build.zig.zon, in every response, errors included.
+// The oldest daemon this extension works with: below it we refuse to talk. Raise it when the
+// extension cannot do without something newer.
+// 0.1.0: the config, setConfig and status commands; "issues" in search and status responses
+const MIN_DAEMON_VERSION = "0.1.0";
+// The newest daemon this extension knows. A daemon between the two works, but misses
 // features, so the UI asks the user to upgrade and restart it.
-// 3: "issues" in search and status responses
-export const NEWEST_PROTOCOL_VERSION = 3;
+export const NEWEST_DAEMON_VERSION = "0.1.0";
 
-export function isOutdated(daemonVersion: number): boolean {
-  return daemonVersion < NEWEST_PROTOCOL_VERSION;
+/** Negative if `a` is older than `b`, positive if newer, 0 if equal. Pre-release tags are ignored. */
+export function compareVersions(a: string, b: string): number {
+  const parse = (v: string) => v.split(/[-+]/)[0].split(".").map((n) => parseInt(n, 10) || 0);
+  const [pa, pb] = [parse(a), parse(b)];
+  for (let i = 0; i < 3; i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+export function isOutdated(daemonVersion: string): boolean {
+  return compareVersions(daemonVersion, NEWEST_DAEMON_VERSION) < 0;
 }
 
 export const home = homedir();
@@ -69,12 +80,12 @@ export interface Issues {
 
 /** What every response says about the daemon itself */
 export interface DaemonStatus {
-  version: number;
+  version: string;
   issues?: Issues;
 }
 
 interface Response {
-  version?: number;
+  version?: string;
   error?: string;
   matches?: Match[];
   config?: DaemonConfig;
@@ -83,10 +94,13 @@ interface Response {
 }
 
 function statusOf(response: Response): DaemonStatus {
-  return { version: response.version ?? 0, issues: response.issues };
+  return { version: response.version ?? "0.0.0", issues: response.issues };
 }
 
 export class DaemonError extends Error {}
+
+/** The daemon answered, but speaks a protocol older than this extension can use (or none we recognise). */
+export class DaemonVersionError extends DaemonError {}
 
 // One request per connection: send a JSON line with a "command", read one JSON line back.
 function request(command: object, signal?: AbortSignal): Promise<Response> {
@@ -101,13 +115,19 @@ function request(command: object, signal?: AbortSignal): Promise<Response> {
     socket.on("close", () => {
       if (signal?.aborted) return;
       try {
-        const response = JSON.parse(data) as Response;
-        if (typeof response.version !== "number") {
-          throw new DaemonError("The daemon sent no protocol version; update something-daemon");
+        let response: Response;
+        try {
+          response = JSON.parse(data) as Response;
+        } catch {
+          // A daemon too old to answer in the current format
+          throw new DaemonVersionError("The daemon sent a reply this extension can't read; update something-daemon");
         }
-        if (response.version < MIN_PROTOCOL_VERSION) {
-          throw new DaemonError(
-            `something-daemon speaks protocol v${response.version}, this extension needs v${MIN_PROTOCOL_VERSION} or newer; update it`,
+        if (typeof response.version !== "string") {
+          throw new DaemonVersionError("The daemon sent no semver version; update something-daemon");
+        }
+        if (compareVersions(response.version, MIN_DAEMON_VERSION) < 0) {
+          throw new DaemonVersionError(
+            `something-daemon is v${response.version}, this extension needs v${MIN_DAEMON_VERSION} or newer; update it`,
           );
         }
         if (response.error !== undefined) throw new DaemonError(response.error);

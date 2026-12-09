@@ -7,7 +7,7 @@
 //! and from then on its own copy is the truth.
 //!
 //!   {
-//!     "version": 1,
+//!     "version": "0.1.0",
 //!     "include": ["/Users/me"],
 //!     "exclude": ["/Users/me/Library", "node_modules"],
 //!     "limit": 50
@@ -20,7 +20,9 @@ const std = @import("std");
 
 pub const default_limit = 50;
 pub const max_limit = 1000;
-pub const file_version = 1;
+/// The file format, as semver. Nothing reads it back yet (unknown fields are ignored), so files
+/// written with the old integer version still load, and get this one on the next save.
+pub const file_version = "0.1.0";
 
 /// What a new install indexes: everything, except the data volume, which macOS also shows
 /// under /Users, /Applications and the like (firmlinks), so it would be indexed twice.
@@ -479,7 +481,7 @@ pub const Store = struct {
 
     fn writeFile(self: *Store, cfg: Config) !void {
         const File = struct {
-            version: u32 = file_version,
+            version: []const u8 = file_version,
             include: []const []const u8,
             exclude: []const []const u8,
             limit: usize,
@@ -570,7 +572,7 @@ test "missing fields keep their value, bad ones are refused with a reason" {
 
 test "a config file parses, and garbage is refused" {
     var diag: Diagnostic = .{};
-    var owned = try parse(std.testing.allocator, "/h", "{\"version\":1,\"include\":[\"~/a\"],\"limit\":3}", test_base, &diag);
+    var owned = try parse(std.testing.allocator, "/h", "{\"version\":\"0.1.0\",\"include\":[\"~/a\"],\"limit\":3}", test_base, &diag);
     defer owned.deinit();
     try std.testing.expectEqualDeep(@as([]const []const u8, &.{"/h/a"}), owned.value.include);
     try std.testing.expectEqual(3, owned.value.limit);

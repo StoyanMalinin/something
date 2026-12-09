@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   DaemonConfig,
   configPath,
+  DaemonVersionError,
   describe,
   expandHome,
   isConnectionError,
@@ -22,7 +23,7 @@ import {
   setConfig,
   tildify,
 } from "./daemon";
-import { SetupHelp } from "./setup-help";
+import { SetupHelp, UPGRADE_COMMAND } from "./setup-help";
 
 const MAX_LIMIT = 1000;
 
@@ -95,8 +96,13 @@ export default function Command() {
       return true;
     } catch (e) {
       toast.style = Toast.Style.Failure;
-      toast.title = isConnectionError(e) ? "Can't reach something-daemon" : "Not saved";
-      toast.message = isConnectionError(e) ? "Start it to change the config" : describe(e);
+      const tooOld = e instanceof DaemonVersionError;
+      toast.title = tooOld ? "something-daemon needs an update" : isConnectionError(e) ? "Can't reach something-daemon" : "Not saved";
+      toast.message = tooOld
+        ? `${describe(e)}. Run: ${UPGRADE_COMMAND}`
+        : isConnectionError(e)
+          ? "Start it to change the config"
+          : describe(e);
       return false;
     }
   }

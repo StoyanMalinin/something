@@ -1,8 +1,8 @@
 import { Action, ActionPanel, Icon, LaunchType, List, launchCommand } from "@raycast/api";
 import { basename, dirname } from "node:path";
 import { useEffect, useState } from "react";
-import { DaemonStatus, Match, describe, getStatus, isConnectionError, search, tildify } from "./daemon";
-import { SetupHelp } from "./setup-help";
+import { DaemonStatus, DaemonVersionError, Match, describe, getStatus, isConnectionError, search, tildify } from "./daemon";
+import { SetupHelp, UpgradeHelp } from "./setup-help";
 import { WarningsSection, hasWarnings } from "./warnings";
 
 const searchIcon = "search-icon.png";
@@ -26,6 +26,8 @@ export default function Command() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [error, setError] = useState<string>();
   const [unreachable, setUnreachable] = useState(false);
+  // Set when the daemon runs but is too old to talk to; cleared by a search that works
+  const [oldMessage, setOldMessage] = useState<string>();
   const [isLoading, setIsLoading] = useState(false);
   // What the daemon said about itself last: its version and what it could not index
   const [status, setStatus] = useState<DaemonStatus>();
@@ -36,7 +38,9 @@ export default function Command() {
   useEffect(() => {
     getStatus()
       .then(setStatus)
-      .catch(() => {});
+      .catch((e) => {
+        if (e instanceof DaemonVersionError) setOldMessage(describe(e));
+      });
   }, []);
 
   useEffect(() => {
@@ -58,9 +62,11 @@ export default function Command() {
         setMatches(m);
         setError(undefined);
         setUnreachable(false);
+        setOldMessage(undefined);
       })
       .catch((e) => {
         if (controller.signal.aborted) return;
+        setOldMessage(e instanceof DaemonVersionError ? describe(e) : undefined);
         setUnreachable(isConnectionError(e));
         setError(describe(e));
       })
@@ -77,7 +83,9 @@ export default function Command() {
       onSearchTextChange={setText}
       searchBarPlaceholder="Fuzzy search files…"
     >
-      {unreachable ? (
+      {oldMessage ? (
+        <UpgradeHelp message={oldMessage} />
+      ) : unreachable ? (
         <SetupHelp />
       ) : error ? (
         <List.EmptyView icon={Icon.ExclamationMark} title="Can't reach something-daemon" description={error} />

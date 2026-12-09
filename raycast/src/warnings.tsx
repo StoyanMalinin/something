@@ -1,8 +1,7 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { DaemonStatus, NEWEST_PROTOCOL_VERSION, isOutdated, tildify } from "./daemon";
-import { BREW_FORMULA } from "./setup-help";
+import { DaemonStatus, NEWEST_DAEMON_VERSION, isOutdated, tildify } from "./daemon";
+import { UPGRADE_COMMAND } from "./setup-help";
 
-const UPGRADE_COMMAND = `brew upgrade ${BREW_FORMULA} && brew services restart ${BREW_FORMULA}`;
 const FULL_DISK_ACCESS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
 
 const warningIcon = { source: Icon.Warning, tintColor: Color.Yellow };
@@ -31,7 +30,7 @@ export function WarningsSection({ status }: { status: DaemonStatus | undefined }
           icon={warningIcon}
           title="something-daemon is out of date"
           subtitle="Upgrade and restart it to get the latest fixes and warnings"
-          accessories={[{ tag: `v${status.version} → v${NEWEST_PROTOCOL_VERSION}` }]}
+          accessories={[{ tag: `v${status.version} → v${NEWEST_DAEMON_VERSION}` }]}
           actions={
             <ActionPanel>
               <Action.CopyToClipboard title="Copy Upgrade Command" content={UPGRADE_COMMAND} />

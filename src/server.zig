@@ -15,11 +15,11 @@
 //!             {"command":"status"}                 whether the index is being rebuilt
 //!   response: one JSON object on a line, then the server closes. It always has a "version"
 //!             field, errors included, so a client can check it before reading anything else:
-//!             {"version":3,"matches":[{"score":123,"path":"/Users/me/work/main.zig"}]}
-//!             {"version":3}
-//!             {"version":3,"config":{"include":[...],"exclude":[...],"limit":50}}
-//!             {"version":3,"indexing":false}
-//!             {"version":3,"error":"unknown command: foo"}
+//!             {"version":"0.1.0","matches":[{"score":123,"path":"/Users/me/work/main.zig"}]}
+//!             {"version":"0.1.0"}
+//!             {"version":"0.1.0","config":{"include":[...],"exclude":[...],"limit":50}}
+//!             {"version":"0.1.0","indexing":false}
+//!             {"version":"0.1.0","error":"unknown command: foo"}
 //!             Matches are best first. Folder paths end with "/".
 //!   Search and status responses also have an "issues" field, only when something is wrong:
 //!             "issues":{"unreadable":12,"failed":0,"samples":["/Users/me/Library/Mail"]}
@@ -28,8 +28,8 @@
 //!             that left the index incomplete or stale. "samples" lists a few unreadable folders,
 //!             shallowest first.
 //!   The config lives in a file the daemon alone writes, see config.zig.
-//!   Bump `protocol_version` when a change would break an older client; unknown fields in a
-//!   request are ignored, unknown commands get an error response.
+//!   When a change would break an older client, bump the version in build.zig.zon and the
+//!   versions the clients require. Unknown fields in a request are ignored, unknown commands get an error response.
 const std = @import("std");
 const fileIndex = @import("file-index.zig");
 const indexer = @import("indexer.zig");
@@ -39,9 +39,12 @@ const issues = @import("issues.zig");
 var gpa: std.mem.Allocator = undefined;
 var io: std.Io = undefined;
 
-/// 2: the config, setConfig and status commands; the search limit defaults to the config's.
-/// 3: search and status responses carry an "issues" field when part of the tree could not be read.
-pub const protocol_version = 3;
+/// The release version, from build.zig.zon, as semver ("MAJOR.MINOR.PATCH"). Clients compare
+/// it to the versions they need, so what changed when:
+/// 0.1.0: the config, setConfig and status commands; the search limit defaults to the config's;
+///        search and status responses carry an "issues" field when part of the tree could not
+///        be read.
+pub const protocol_version = @import("build_options").version;
 
 var store: *config.Store = undefined;
 
@@ -134,33 +137,33 @@ fn clientLeft(err: anyerror) bool {
 }
 
 fn writeVersion(out: *std.Io.Writer) std.Io.Writer.Error!void {
-    try out.print("{{\"version\":{d}}}\n", .{protocol_version});
+    try out.print("{{\"version\":\"{s}\"}}\n", .{protocol_version});
     try out.flush();
 }
 
 fn writeConfig(out: *std.Io.Writer, cfg: config.Config) std.Io.Writer.Error!void {
-    try out.print("{{\"version\":{d},\"config\":", .{protocol_version});
+    try out.print("{{\"version\":\"{s}\",\"config\":", .{protocol_version});
     try std.json.Stringify.value(cfg, .{}, out);
     try out.writeAll("}\n");
     try out.flush();
 }
 
 fn writeStatus(out: *std.Io.Writer, indexing: bool) std.Io.Writer.Error!void {
-    try out.print("{{\"version\":{d},\"indexing\":{}", .{ protocol_version, indexing });
+    try out.print("{{\"version\":\"{s}\",\"indexing\":{}", .{ protocol_version, indexing });
     try issues.writeJson(out, &issues.snapshot());
     try out.writeAll("}\n");
     try out.flush();
 }
 
 fn writeError(out: *std.Io.Writer, message: []const u8) std.Io.Writer.Error!void {
-    try out.print("{{\"version\":{d},\"error\":", .{protocol_version});
+    try out.print("{{\"version\":\"{s}\",\"error\":", .{protocol_version});
     try std.json.Stringify.encodeJsonString(message, .{}, out);
     try out.writeAll("}\n");
     try out.flush();
 }
 
 fn writeResults(out: *std.Io.Writer, results: []const fileIndex.SearchResult) std.Io.Writer.Error!void {
-    try out.print("{{\"version\":{d},\"matches\":[", .{protocol_version});
+    try out.print("{{\"version\":\"{s}\",\"matches\":[", .{protocol_version});
     for (results, 0..) |r, i| {
         if (i > 0) try out.writeAll(",");
         try out.print("{{\"score\":{d},\"path\":", .{r.score});

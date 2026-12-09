@@ -53,6 +53,8 @@ pub fn build(b: *std.Build) void {
     // Search counters (children visited and pruned, bytes fed, finals scored), printed
     // after every query. Off by default: they cost a little in the hot loop.
     const options = b.addOptions();
+    // The daemon reports its release version (build.zig.zon) in every response.
+    options.addOption([]const u8, "version", @import("build.zig.zon").version);
     options.addOption(bool, "stats", b.option(bool, "stats", "Count and print search work per query") orelse false);
     exe_mod.addOptions("build_options", options);
 

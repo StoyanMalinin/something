@@ -2,6 +2,7 @@ import { Action, ActionPanel, Icon, List } from "@raycast/api";
 
 const REPO_URL = "https://github.com/StoyanMalinin/something";
 export const BREW_FORMULA = "StoyanMalinin/tap/something-daemon";
+export const UPGRADE_COMMAND = `brew upgrade ${BREW_FORMULA} && brew services restart ${BREW_FORMULA}`;
 
 const SETUP_STEPS = [
   { title: "Start the daemon", command: `brew services start ${BREW_FORMULA}`, icon: Icon.Play },
@@ -38,5 +39,22 @@ export function SetupHelp() {
         }
       />
     </List.Section>
+  );
+}
+
+/** Shown when the daemon is running but too old for this extension to talk to. */
+export function UpgradeHelp({ message }: { message: string }) {
+  return (
+    <List.EmptyView
+      icon={Icon.Warning}
+      title="something-daemon needs an update"
+      description={`${message}\n\nRun: ${UPGRADE_COMMAND}\n(you must re-grant Full Disk Access afterwards)`}
+      actions={
+        <ActionPanel>
+          <Action.CopyToClipboard title="Copy Upgrade Command" content={UPGRADE_COMMAND} />
+          <Action.OpenInBrowser title="View Source on Github" url={REPO_URL} />
+        </ActionPanel>
+      }
+    />
   );
 }
