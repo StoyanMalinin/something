@@ -202,12 +202,23 @@ pub fn walk(roots: []const []const u8) !i32 {
     // A fixed set of walkers take folders from the queue, largest first, until it is empty.
     // The calling thread is one of them.
     var queue: Queue = .{ .pq = &pq, .mutex = &mutex, .cnt = &cnt };
-    var group: std.Io.Group = .init;
-    for (1..walker_threads) |_| {
-        group.concurrent(io, walker, .{&queue}) catch break;
+    {
+        // The walkers get a pool of their own, shut down when the walk ends: idle threads
+        // in a pool are kept until it is shut down, so the shared one would hold them forever.
+        var pool: std.Io.Threaded = .init(gpa, .{
+            .async_limit = .nothing,
+            .concurrent_limit = .limited(walker_threads - 1),
+        });
+        defer pool.deinit();
+        const poolIo = pool.io();
+
+        var group: std.Io.Group = .init;
+        for (1..walker_threads) |_| {
+            group.concurrent(poolIo, walker, .{&queue}) catch break;
+        }
+        walker(&queue);
+        try group.await(poolIo);
     }
-    walker(&queue);
-    try group.await(io);
 
     // The masks above each walker's starting position missed its adds
     for (roots, rootPositions) |root, rootPosition| {
