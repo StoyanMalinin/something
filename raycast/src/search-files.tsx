@@ -1,10 +1,20 @@
-import { Action, ActionPanel, Icon, Keyboard, LaunchType, List, Toast, launchCommand, showToast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Icon,
+  Keyboard,
+  LaunchType,
+  List,
+  launchCommand,
+  openExtensionPreferences,
+} from "@raycast/api";
 import { basename, dirname } from "node:path";
-import { useCachedPromise, usePromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import {
   DaemonStatus,
   DaemonVersionError,
+  PreferenceError,
   Match,
   describe,
   getStatus,
@@ -27,11 +37,7 @@ const configureAction = (
       try {
         await launchCommand({ name: "configure", type: LaunchType.UserInitiated });
       } catch (e) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Couldn't open Configure Search",
-          message: describe(e),
-        });
+        await showFailureToast(e, { title: "Couldn't open Configure Search" });
       }
     }}
   />
@@ -55,6 +61,7 @@ export default function Command() {
     data: result,
     error,
     isLoading,
+    revalidate,
   } = useCachedPromise(
     async (q: string) => {
       const start = performance.now();
@@ -82,13 +89,24 @@ export default function Command() {
 
   return (
     <List
-      isLoading={isLoading}
+      isLoading={isLoading || initial.isLoading}
       filtering={false}
       onSearchTextChange={setText}
       searchBarPlaceholder="Fuzzy search files…"
     >
       {oldMessage ? (
         <UpgradeHelp message={oldMessage} />
+      ) : searching && error instanceof PreferenceError ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Check Results per Search"
+          description={describe(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
       ) : unreachable ? (
         <SetupHelp />
       ) : searching && error ? (
@@ -96,6 +114,12 @@ export default function Command() {
           icon={Icon.ExclamationMark}
           title="Can't reach something-daemon"
           description={describe(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              {configureAction}
+            </ActionPanel>
+          }
         />
       ) : !searching ? (
         <Empty status={status} title="Type to search every indexed file" />

@@ -8,6 +8,8 @@ import { homedir } from "node:os";
 // The oldest daemon this extension works with: below it we refuse to talk. Raise it when the
 // extension cannot do without something newer.
 // 0.1.0: the config, setConfig and status commands; "issues" in search and status responses
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 1000;
 const MIN_DAEMON_VERSION = "0.1.0";
 // The newest daemon this extension knows. A daemon between the two works, but misses
 // features, so the UI asks the user to upgrade and restart it.
@@ -58,8 +60,6 @@ export interface DaemonConfig {
   include: string[];
   /** Absolute paths to leave out, or bare names to leave out wherever they appear */
   exclude: string[];
-  /** Results per query */
-  limit: number;
 }
 
 export interface Match {
@@ -147,9 +147,25 @@ function request(command: object, signal?: AbortSignal): Promise<Response> {
   });
 }
 
-/** Matches for `text`, best first, and the daemon's status. How many is up to the daemon's config. */
+/** The "limit" preference is not what the extension can use. */
+export class PreferenceError extends Error {}
+
+/** The "Results per Search" preference: a whole number of 1 or more, 50 when left empty. */
+export function resultLimit(): number {
+  const text = (getPreferenceValues<Preferences>().limit ?? "").trim();
+  if (text === "") return DEFAULT_LIMIT;
+  if (!/^\d+$/.test(text) || Number(text) < 1) {
+    throw new PreferenceError(`Results per Search must be a whole number, 1 or more (you have "${text}")`);
+  }
+  // The daemon caps it too; this keeps a huge number from overflowing its integer
+  return Math.min(Number(text), MAX_LIMIT);
+}
+
+/** Matches for `text`, best first, and the daemon's status. How many is up to the "limit" preference. */
 export async function search(text: string, signal: AbortSignal): Promise<{ matches: Match[]; status: DaemonStatus }> {
-  const response = await request({ command: "search", query: text }, signal);
+  // Before connecting, so a bad preference is reported as that, not as a daemon problem
+  const limit = resultLimit();
+  const response = await request({ command: "search", query: text, limit }, signal);
   return { matches: response.matches ?? [], status: statusOf(response) };
 }
 
@@ -187,7 +203,7 @@ export function readConfig(): DaemonConfig | undefined {
     throw e;
   }
   const file = JSON.parse(text) as Partial<DaemonConfig>;
-  return { include: file.include ?? [], exclude: file.exclude ?? [], limit: file.limit ?? 50 };
+  return { include: file.include ?? [], exclude: file.exclude ?? [] };
 }
 
 export function isConnectionError(error: unknown): boolean {
